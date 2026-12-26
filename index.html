@@ -1,0 +1,64 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Dusk Arcade</title>
+<meta name="claude:search" content="A calm balloon popping arcade game under an evening sky, played in levels. Tap or click balloons to reach each level’s goal before the timer ends; balloons get faster and escaped ones cost time.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#27305a">
+<meta name="description" content="A sunset-themed balloon popping arcade game.">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+html,body{margin:0;height:100%;overflow:hidden;background:#27305a;color:#fff;font:600 16px system-ui,sans-serif}
+#g{position:relative;height:100%;touch-action:none;user-select:none}
+canvas{display:block;width:100%;height:100%;cursor:pointer}
+#hud{position:absolute;top:10px;left:16px;right:16px;display:flex;justify-content:space-between;text-shadow:0 1px 4px #000;pointer-events:none;font-variant-numeric:tabular-nums}
+button{font:inherit;border:0;border-radius:24px;background:#ffc86b;color:#27305a;padding:12px 26px;cursor:pointer}
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#27305acc;text-align:center;padding:20px}
+#menu h1{font-size:2.4rem;margin:0}#menu p{max-width:32ch;line-height:1.5}
+</style>
+<div id="g">
+<canvas id="c"></canvas>
+<div id="hud"><span id="l"></span><span id="s"></span><span id="t"></span><span id="k"></span></div>
+<div id="menu"><h1>Dusk Arcade</h1><p id="msg">Pop enough balloons in 60 seconds to clear each level. Every level is faster, and each balloon that floats away costs 5 seconds.</p><button id="go">Play</button></div>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),$=i=>document.getElementById(i);
+const colors=['#ff7a85','#6fd3c4','#b99cff','#ff9f5a','#7fb8ff'];
+let W,H,level=1,pops=0,cleared=false,on=false,score=0,time=60,combo=0,items=[],fx=[],spawn=0,last=0,best=0,au;
+try{best=+localStorage.getItem('arcadeBest')||0}catch(e){}
+function size(){const d=Math.min(devicePixelRatio||1,2);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+function chime(f){if(!au)return;const o=au.createOscillator(),g=au.createGain();o.frequency.setValueAtTime(f,au.currentTime);o.frequency.exponentialRampToValueAtTime(f*1.5,au.currentTime+.1);g.gain.setValueAtTime(.12,au.currentTime);g.gain.exponentialRampToValueAtTime(.001,au.currentTime+.3);o.connect(g).connect(au.destination);o.start();o.stop(au.currentTime+.3)}
+const goal=()=>10+level*5;
+function hud(){$('l').textContent=`Level ${level}: ${pops}/${goal()}`;$('s').textContent='Score '+score;$('t').textContent=Math.ceil(time)+'s';$('k').textContent='Combo '+combo}
+$('go').onclick=()=>{try{au=au||new AudioContext();au.resume()}catch(e){}if(cleared)level++;else{level=1;score=0}cleared=false;combo=pops=0;time=60;items=[];fx=[];spawn=0;on=true;$('menu').style.display='none'};
+function clearLevel(){on=false;cleared=true;items=[];$('msg').textContent=`Level ${level} complete! Score ${score}. Next: pop ${goal()+5} balloons, and they rise faster.`;$('go').textContent='Start level '+(level+1);$('menu').style.display='flex'}
+function end(){on=false;time=0;if(score>best){best=score;try{localStorage.setItem('arcadeBest',best)}catch(e){}}$('msg').textContent=`Time up on level ${level}. You scored ${score}. Your best is ${best}.`;$('go').textContent='Play again';$('menu').style.display='flex'}
+function add(){const star=Math.random()<.12,r=star?22:26+Math.random()*16;items.push({star,r,x:r+Math.random()*(W-r*2),y:H+r,v:(star?150:60+Math.random()*60)*(1+(level-1)*.2),p:Math.random()*7,col:star?'#ffd45e':colors[Math.random()*5|0]})}
+c.onpointerdown=e=>{if(!on)return;const b=c.getBoundingClientRect(),px=e.clientX-b.left,py=e.clientY-b.top;
+for(let i=items.length-1;i>=0;i--){const t=items[i];if(Math.hypot(px-t.x,py-t.y)<t.r+8){items.splice(i,1);combo++;const p=(t.star?50:10)*Math.min(5,1+(combo/5|0));score+=p;chime(t.star?880:360+Math.min(combo,20)*25);
+for(let j=0;j<18;j++){const a=j/18*6.283;fx.push({x:t.x,y:t.y,vx:Math.cos(a)*160,vy:Math.sin(a)*160,l:.5,col:t.col})}fx.push({x:t.x,y:t.y,vx:0,vy:-50,l:.8,col:'#fff',v:'+'+p});if(!t.star&&++pops>=goal()){hud();clearLevel()}return}}
+combo=0;fx.push({x:px,y:py,vx:0,vy:-30,l:.5,col:'#fff',v:'miss'})};
+function star(px,py,r){x.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?r*.45:r;x.lineTo(px+Math.cos(a)*q,py+Math.sin(a)*q)}x.fill()}
+function scene(now){const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#27305a');g.addColorStop(.6,'#8a5a83');g.addColorStop(1,'#f4a96a');x.fillStyle=g;x.fillRect(0,0,W,H);
+x.fillStyle='#fff';for(let i=0;i<40;i++){x.globalAlpha=.3+.3*Math.sin(now/700+i);x.fillRect(i*137%W,i*71%(H*.5),2,2)}x.globalAlpha=1;
+x.fillStyle='#2b2545';x.beginPath();x.moveTo(0,H);for(let i=0;i<=30;i++)x.lineTo(W*i/30,H*.88-Math.sin(i*.5)*H*.03);x.lineTo(W,H);x.fill()}
+function loop(now){const dt=Math.min((now-last)/1000,.05);last=now;
+if(on){time-=dt;if((spawn-=dt)<=0){spawn=Math.max(.4,.7-level*.04);add()}
+for(const t of items)if(!t.star&&t.y<-t.r*1.2){t.gone=true;time-=5;combo=0;fx.push({x:t.x,y:60,vx:0,vy:20,l:1,col:'#fff',v:'−5s'})}
+items=items.filter(t=>!t.gone);if(time<=0)end()}
+scene(now);
+for(const t of items){t.y-=t.v*dt;const px=t.x+=Math.sin(now/600+t.p)*20*dt;x.fillStyle=x.strokeStyle=t.col;
+if(t.star){x.shadowColor=t.col;x.shadowBlur=18;star(px,t.y,t.r);x.shadowBlur=0}else{x.lineWidth=1;x.beginPath();x.moveTo(px,t.y+t.r*1.15);x.quadraticCurveTo(px+8,t.y+t.r*1.7,px,t.y+t.r*2.2);x.stroke();x.beginPath();x.ellipse(px,t.y,t.r,t.r*1.15,0,0,7);x.fill();x.fillStyle='#ffffff66';x.beginPath();x.ellipse(px-t.r*.35,t.y-t.r*.45,t.r*.18,t.r*.3,.6,0,7);x.fill()}}
+items=items.filter(t=>t.y>-t.r*3);
+fx=fx.filter(f=>(f.l-=dt)>0);for(const f of fx){f.x+=f.vx*dt;f.y+=f.vy*dt;x.fillStyle=f.col;x.globalAlpha=Math.min(1,f.l*2);if(f.v){x.font='700 18px system-ui';x.textAlign='center';x.fillText(f.v,f.x,f.y)}else x.fillRect(f.x-2,f.y-2,4,4)}x.globalAlpha=1;
+hud();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+
+<script>
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js").catch(console.error));
+}
+</script>
+</body></html>
